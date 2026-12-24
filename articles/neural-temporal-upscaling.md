@@ -1,5 +1,7 @@
 # G-buffer Guided Neural Upscaling
 
+Github: <a href="https://github.com/eldnach/neural-temporal-upscaler">https://github.com/eldnach/neural-temporal-upscaler</a>
+
 <p class="lead">This article recaps my journey to implement a <strong>machine-learning upscaler</strong> for realtime renderers and game engines. I will share the challenges encountered along the way, and various tips and tricks to optimize the model's training and inference.
 
 By training the model using gbuffer rendering data, we are able to reconstruct images with fine detail and generate a crisp image at high resolution: </p>

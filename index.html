@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Eldnach — G-buffer Guided Neural Upscaling</title>
+  <title>Eldnach — Neural Temporal Upscaling</title>
   <link rel="shortcut icon" type="image/png" href="images/vfx-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -55,22 +55,31 @@
       <div class="post active">
         <md-block>
 <!-- BAKE:START -->
-# G-buffer Guided Neural Upscaling
+# Neural Temporal Upscaling
 
-<p class="lead">This article recaps my journey to implement a <strong>machine-learning upscaler</strong> for realtime renderers and game engines. I will share the challenges encountered along the way, and various tips and tricks to optimize the model's training and inference.
+<a href="https://github.com/eldnach/neural-temporal-upscaler">https://github.com/eldnach/neural-temporal-upscaler</a>
 
-By training the model using gbuffer rendering data, we are able to reconstruct images with fine detail and generate a crisp image at high resolution: </p>
+<p class="lead">This article recaps my journey to implement a <strong>machine-learning temporal upscaler</strong> for realtime engines. I will share various tips and tricks to optimize the model's training and inference.
 
-<figure>
-  <img width="100%" src="images/neural-upscaling.png" alt="Bistro upscale">
-  <figcaption>Bistro: 960x540 rendering upsampled to 1920x1080 /w neural upscaling</figcaption>
-</figure>
-
-The model extracts latent features in low resolution, then performs a high-resolution reconstruction guided by a full-res G-buffer. Anchoring the network to high-res geometry and material data helps extract texture detail and crisp edges:
+The model extracts latent features in low resolution, then performs a high-resolution reconstruction guided by scene data. The network's reconstruction and the jittered samples are accumulated over time to extract sub-pixel detail and generate crisp edges:</p>
 
 <figure>
   <img width="100%" src="images/lumberyard-bistro-sign.png" alt="Bistro upscale">
   <figcaption>x3.5 Zoom: Edge reconstruction</figcaption>
+</figure>
+
+This network outputs a temporally stable image, avoiding the ghosting and smearing artifacts common with temporal anti-aliasing upscalers like Unity's STP:
+
+<figure>
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.png?raw=true" alt="Cat and lucky cat: native vs STP vs neural">
+  <figcaption>Native vs STP vs neural upscaling</figcaption>
+</figure>
+
+Shimmering artifacts are also reduced compared to Unity's STP upscaler:
+
+<figure>
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/shimmer_stp_vs_neural.gif?raw=true" alt="Shimmering: STP vs neural">
+  <figcaption>Shimmering: STP vs neural upscaling</figcaption>
 </figure>
 
 ## Low resolution feature extraction
@@ -97,7 +106,7 @@ In addition to the 8 latent features, we also concatenate addition inputs to the
 - Motion-warped color history
 - Temporal luma delta
 - Current frame's jitter offset
-- High resolution G-buffer
+- [Optional] G-buffer data
 
 Similarly to temporal upscalers, we retrieve the last frame's motion-warped color by sampling the history buffer with a motion vector offset. Subtracting the motion vector offset from the screen coordinates will negate camera motion, and ensure we are sampling the history buffer at the previous frame's coordinates.
 
