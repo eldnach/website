@@ -61,6 +61,11 @@
 
 <p class="lead">This article recaps my journey to implement a <strong>machine-learning temporal upscaler</strong> for realtime engines. I will share various tips and tricks to optimize the model's training and inference.
 
+<figure>
+  <img width="100%" src="images/neural-upscaling.png" alt="Bistro upscale">
+  <figcaption>Bistro: 960x540 rendering upsampled to 1920x1080 /w neural upscaling</figcaption>
+</figure>
+
 The model extracts latent features in low resolution, then performs a high-resolution reconstruction guided by scene data. The network's reconstruction and the jittered samples are accumulated over time to extract sub-pixel detail and generate crisp edges:</p>
 
 <figure>
