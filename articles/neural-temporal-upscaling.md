@@ -1,4 +1,4 @@
-# G-buffer Guided Neural Upscaling
+# Neural Temporal Upscaling
 
 Github: <a href="https://github.com/eldnach/neural-temporal-upscaler">https://github.com/eldnach/neural-temporal-upscaler</a>
 

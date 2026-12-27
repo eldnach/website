@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eldnach — Multi Draw Indirect</title>
+  <link rel="shortcut icon" type="image/png" href="images/vfx-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="https://md-block.verou.me/md-block.js"></script>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <span class="prompt">$</span>
+    <span class="name">Elad Damian Nachman</span>
+    <span class="email">nachd1337gmail.com</span>
+  </div>
+
+  <div class="layout">
+
+    <nav class="sidebar">
+      <div class="sidebar-title">~/articles</div>
+      <ul id="article-list">
+        <li><a href="index.html">Neural Temporal Upscaling</a></li>
+        <li><a href="neural-lod.html">Neural LOD Selector</a></li>
+        <li><a href="multi-draw-indirect.html" class="active">Multi Draw Indirect</a></li>
+        <li><a href="variable-rate-shading.html">Variable Rate Shading</a></li>
+        <li><a href="ui-defrag.html">UI Defrag and Batch</a></li>
+        <li><a href="edge-detection.html">Edge Detection</a></li>
+        <li><a href="procedural-vfx.html">Procedural VFX Demo</a></li>
+        <li><a href="urp-raytraced-shadows.html">URP Ray Traced Shadows</a></li>
+        <li><a href="volumetric-textures.html">Volumetric Textures</a></li>
+        <li><a href="indirect-rendering.html">Indirect Rendering</a></li>
+        <li><a href="shader-variant-analysis.html">Shader Variant Analysis</a></li>
+        <li><a href="shader-performance-metrics.html">Shader Performance Metrics</a></li>
+        <li><a href="docker-web-server.html">Docker Web Server for Unity</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+
+      <div class="post active">
+        <md-block>
+# Multi Draw Indirect
+
+<a href="https://github.com/Unity-Technologies/mdi-sample">https://github.com/Unity-Technologies/mdi-sample</a>
+
+<p class="lead">Multi Draw Indirect (MDI) can be used to submit multiple indirect draws with a single API call. Each command references an array of indirect argument buffers, specifying the number of drawn instances, vertices and vertex buffer data.</p>
+
+Indirect draw buffers can be accessed on the GPU via compute shaders. This is used to implement GPU-driven rendering techniques such as compute-based culling and LOD selection. MDI can be used to efficiently render a large amount of instances and geometry with lower CPU and GPU overhead:
+
+<figure>
+  <img width="100%" src="https://github.com/Unity-Technologies/mdi-sample/blob/main/.github/images/mdi-demo-stats.gif?raw=true" alt="MDI demo">
+</figure>
+
+MDI support is limited to the Unity Graphics Kernel (UGK) targeting Vulkan. Where the device reports no MDI support, the sample falls back to one indirect draw per foliage cell and LOD, so it still runs (and looks identical) everywhere.
+
+## Demo project
+
+This sample project implements a "GPU-driven" grass renderer feature using indirect rendering.
+
+The renderer feature injects a scriptable render pass which draws a large number of foliage instances. All instances, foliage types and LOD levels are rendered using a single Multi Draw Indirect (MDI) call and a shared vertex/index and position buffer:
+
+```
+// ProceduralRenderingFeature.cs
+mpb.SetBuffer(vertexBufferUID, sharedVertex);
+mpb.SetBuffer(uvBufferUID, sharedUV);
+mpb.SetBuffer(culledPositionsBufferUID, culledPositions);
+mpb.SetBuffer(drawParamsUID, drawParamsBuffer);
+mpb.SetInt(instanceCapacityUID, instanceCapacity);
+
+cmd.DrawProceduralIndirect(sharedIndex, identity, material, PassMDI, MeshTopology.Triangles, drawArgs, 0, maxDrawCount, properties: _mdiMpb);
+```
+
+The argument buffer is written on the GPU, one thread per sub-draw. The instance count comes from what culling emitted into that sub-draw's region; the geometry range is shared by every cell of a (layer, LOD):
+
+```
+// ComputePrepass.compute
+uint layerLod = drawId / max(cellCount, 1u);
+
+uint o = drawId * ARGS_PER_DRAW;
+drawArgs[o + ARG_INDEX_COUNT_PER_INSTANCE] = indexCountPerInstance[layerLod];
+drawArgs[o + ARG_INSTANCE_COUNT]           = min(culledCounts[drawId], instanceCapacity);
+drawArgs[o + ARG_START_INDEX]              = startIndex[layerLod];
+drawArgs[o + ARG_BASE_VERTEX_INDEX]        = 0u;
+drawArgs[o + ARG_START_INSTANCE]           = 0u;
+```
+
+Where the device also reports `supportsMultiDrawIndirectCountBuffer`, the sample hands the draw a count buffer instead. A compute pass packs the live slots to the front of a second argument buffer and writes how many there are; the draw treats `maxDrawCount` as a ceiling only and clamps it to the count the GPU produced, so empty slots are never submitted and the number of draws never travels through the CPU.
+
+Additional compute kernels are used to apply LOD-selection and culling on the GPU, with a high degree of parallelism and without round-trips to the CPU.
+
+<figure>
+  <img width="100%" src="https://github.com/Unity-Technologies/mdi-sample/blob/main/.github/images/gpu-culling.gif?raw=true" alt="GPU culling">
+</figure>
+
+## Sub-draw and instance culling
+
+Ordinary indirect rendering can only cull *instances*. The draw call itself is always recorded and the GPU culling pass must test against each instance, increasing the GPU overhead. Multi Draw Indirect can cull entire *sub-draws* to further optimize our GPU-driven renderers.
+
+In this example, the grassy field is split into a 2-dimensional grid of foliage cells. Each cell is culled and submitted using a separate sub-draw which can be culled independently. A camera looking across the field typically sees a fraction of the cells, so most of the sub-draws are dropped before the call is issued.
+
+<figure>
+  <img width="100%" src="https://github.com/Unity-Technologies/mdi-sample/blob/main/.github/images/subdraw-culling.png?raw=true" alt="Sub-draw culling">
+</figure>
+
+Sub-draw chunking is controlled by the `cellCount` property which defines the number of foliage cells. A larger number of cells will produce more sub-draws with finer culling granularity. Culling runs in two levels. Each cell is first classified as fully outside / inside the frustum, or straddling an edge:
+
+```
+// ComputePrepass.compute
+[unroll]
+for (int p = 0; p < 6; p++)
+{
+    float3 n = frustumPlanes[p].xyz;
+    float dist = dot(n, centre) + frustumPlanes[p].w;
+    float r = dot(extent, abs(n));
+    if (dist + r < -frustumPadding)
+    {
+        cellVisible[cell] = CELL_OUTSIDE;   // wholly behind this plane
+        return;
+    }
+    if (dist - r < -frustumPadding) state = CELL_PARTIAL;
+}
+```
+
+A clump in a rejected cell is discarded on one buffer read, and a clump in a fully visible cell needs no test at all. Only cells crossing the edge of the frustum apply per-instance culling tests. A surviving clump is appended to the sub-draw's position buffer and the instance count is also incremented:
+
+```
+void EmitInstance(uint drawId, float4 pos)
+{
+    uint slot;
+    InterlockedAdd(culledCounts[drawId], 1u, slot);
+    if (slot < instanceCapacity)
+        culledPositions[drawId * instanceCapacity + slot] = pos;
+}
+```
+
+A final compaction kernel drops every cell that came out empty, so they never reach the draw call.
+
+## LOD selection
+
+Even with GPU culling applied, a large amount of dense foliage clumps will drastically increase the vertex and pixel shading overhead. Impostor LODs are generated for each foliage type to reduce vertex density for distant renderers:
+
+<figure>
+  <img width="100%" src="https://github.com/Unity-Technologies/mdi-sample/blob/main/.github/images/LODs.png?raw=true" alt="LODs">
+</figure>
+
+Similarly to culling, per-instance LOD selection is applied in parallel (on the GPU) via compute. The LOD level is first calculated based on camera distance. We then alter the vertex buffer offset and vertex count in the indirect draw argument buffer. Pointing the GPU to the LOD level's vertex data.
+
+LOD cross-fade is also applied to avoid "pop-in" and improve quality. We first define an LOD fade radius. Any instance within the fade radius is rendered twice (once per LOD level). Alpha dithering is then used to fade between the LOD levels:
+
+```
+if (visible)
+{
+    float dist = sqrt(distSq);
+    float hb = lodBlend * 0.5;
+    if (dist < lodDistance - hb) {  // draw near LOD
+        EmitInstance(drawIdNear, pos);
+    }
+    else if (dist < lodDistance + hb) {  // draw both LODs, fade via raster shader
+        EmitInstance(drawIdNear, pos);
+        EmitInstance(drawIdFar, pos);
+    }
+    else {  // draw far LOD
+        EmitInstance(drawIdFar, pos);
+    }
+}
+```
+
+The pixel stage discards a fraction of each LOD using a Bayer dithering pattern and the pixel's screen position.
+
+<figure>
+  <img width="100%" src="https://github.com/Unity-Technologies/mdi-sample/blob/main/.github/images/lod-debug-1.png?raw=true" alt="LOD debug">
+</figure>
+
+## Results
+
+Applying GPU culling and LOD selection decreases the number of drawn instances by ~80% and number of rendered vertices by ~55%. Offloading the culling and LOD computation to the GPU also reduces the app's CPU overhead.
+
+| GPU Culling | Sub-draws | Instances | Vertex count (total) | Vertex count (LOD0) | Vertex count (LOD1) |
+| ----------- |:----------|:---------:|:--------------------:|:-------------------:| -------------------:|
+| Off         | 209       | 337,746   | 22,732,312           | 20,097,384          | 2,634,928           |
+| On          | 78        | 64,478    | 10,551,417           | 10,068,521          | 482,896             |
+
+<figure>
+  <img width="100%" src="https://github.com/Unity-Technologies/mdi-sample/blob/main/.github/images/debug-hud.png?raw=true" alt="Debug HUD">
+</figure>
+
+<em>Credits: "Stylized daisy" by "hildegunstdermythenmetz" and "Blue poppy inflated version" by "XCL" (CC BY 4.0), altered in Blender to fit the project's needs.</em>
+
+To learn more, check the Github repo: <a href="https://github.com/Unity-Technologies/mdi-sample">https://github.com/Unity-Technologies/mdi-sample</a>
+        </md-block>
+      </div>
+
+    </main>
+  </div>
+
+</body>
+
+</html>
