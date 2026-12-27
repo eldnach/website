@@ -63,8 +63,8 @@
 <p class="lead">This article recaps my journey to implement a <strong>machine-learning temporal upscaler</strong> for realtime engines. I will share various tips and tricks to optimize the model's training and inference.
 
 <figure>
-  <img width="100%" src="images/neural-upscaling.png" alt="Bistro upscale">
-  <figcaption>Bistro: 960x540 rendering upsampled to 1920x1080 /w neural upscaling</figcaption>
+  <img width="100%" src="images/cat_bilinear_vs_neural.png" alt="Unity upscale">
+  <figcaption>Unity Atrio: 960x540 rendering upsampled to 1920x1080 /w neural upscaling</figcaption>
 </figure>
 
 The model extracts latent features in low resolution, then performs a high-resolution reconstruction guided by scene data. The network's reconstruction and the jittered samples are accumulated over time to extract sub-pixel detail and generate crisp edges:</p>
@@ -74,17 +74,21 @@ The model extracts latent features in low resolution, then performs a high-resol
   <figcaption>x3.5 Zoom: Edge reconstruction</figcaption>
 </figure>
 
-This network outputs a temporally stable image, avoiding the ghosting and smearing artifacts common with temporal anti-aliasing upscalers like Unity's STP:
+This upscaler outputs a temporally stable image. Minimizing the ghosting, smearing and shimmering artifacts common with temporal anti-aliasing upscalers like Unity's STP:
 
 <figure>
-  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.gif?raw=true" alt="Animated cat: native vs STP vs neural">
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.png?raw=true" alt="Cat and lucky cat: native vs STP vs neural">
   <figcaption>Temporal stability: Native (1080p) vs STP &amp; Neural (540p → 1080p)</figcaption>
 </figure>
 
 <figure>
-  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.png?raw=true" alt="Cat and lucky cat: native vs STP vs neural">
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.gif?raw=true" alt="Animated cat: native vs STP vs neural">
 </figure>
 
+<figure>
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cat_headturn_stp_vs_neural.gif?raw=true" alt="Animated cat: native vs STP vs neural">
+</figure>
+  
 ## Low resolution feature extraction
 
 The first pass reads the model's inputs (LR color + depth) and runs them through a 2-level (three-scale) encoder/decoder operating at low resolution:
