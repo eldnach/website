@@ -74,7 +74,7 @@ The model extracts latent features in low resolution, then performs a high-resol
   <figcaption>x3.5 Zoom: Edge reconstruction</figcaption>
 </figure>
 
-This upscaler outputs a temporally stable image. Minimizing the ghosting, smearing and shimmering artifacts common with temporal anti-aliasing upscalers like Unity's STP:
+ The model output is a full-res reconstruction of the current frame, helping the accumulator fill the gaps during history resets. This gives a temporally stable image, minimizing the ghosting and smearing artifacts common with temporal upscalers like STP:
 
 <figure>
   <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.png?raw=true" alt="Cat and lucky cat: native vs STP vs neural">
@@ -82,11 +82,11 @@ This upscaler outputs a temporally stable image. Minimizing the ghosting, smeari
 </figure>
 
 <figure>
-  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_native_stp_neural.gif?raw=true" alt="Animated cat: native vs STP vs neural">
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cat_headturn_stp_vs_neural.gif?raw=true" alt="Animated cat: native vs STP vs neural">
 </figure>
 
 <figure>
-  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cat_headturn_stp_vs_neural.gif?raw=true" alt="Animated cat: native vs STP vs neural">
+  <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cat_headturn_eye_stp_vs_neural_slow.gif?raw=true" alt="Animated cat: native vs STP vs neural">
 </figure>
   
 ## Low resolution feature extraction
