@@ -67,14 +67,9 @@
   <figcaption>Unity Atrio: 960x540 rendering upsampled to 1920x1080 /w neural upscaling</figcaption>
 </figure>
 
-The model extracts latent features in low resolution, then performs a high-resolution reconstruction guided by scene data. The network's reconstruction and the jittered samples are accumulated over time to extract sub-pixel detail and generate crisp edges:</p>
+The model extracts latent features from color and depth using a low-res U-Net. The features are upscaled with jitter-aware bilinear sampling and passed through a high-res convolutional layer.
 
-<figure>
-  <img width="100%" src="images/lumberyard-bistro-sign.png" alt="Bistro upscale">
-  <figcaption>x3.5 Zoom: Edge reconstruction</figcaption>
-</figure>
-
- The model output is a full-res reconstruction of the current frame, helping the accumulator fill the gaps during history resets. This gives a temporally stable image, minimizing the ghosting and smearing artifacts common with temporal upscalers like STP:
+The network's reconstruction and the raw jittered samples are accumulated over time. The model output is a full-res reconstruction of the current frame, helping the accumulator fill the gaps during history resets. This gives a temporally stable image, minimizing the ghosting and smearing artifacts common with temporal upscalers like STP:
 
 <figure>
   <img width="100%" src="https://github.com/eldnach/neural-temporal-upscaler/blob/main/Documentation~/images/cats_stp_neural.png?raw=true" alt="Cat and lucky cat: native vs STP vs neural">
